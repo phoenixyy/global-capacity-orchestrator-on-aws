@@ -1,0 +1,61 @@
+# Dedicated NodePool for GCO's own controller pods (namespace gco-system).
+# GCO controllers (health-monitor, manifest-processor, inference-monitor, the
+# SQS queue-processor) previously floated onto the AWS-managed system /
+# general-purpose pools, which have no memory floor — a cluster once hit memory
+# pressure and needed a manual instance bump. This pool guarantees a minimum
+# ~4 GiB (4096 MiB) of node memory so the controllers always land on a node
+# with adequate headroom.
+#
+# Isolation: the pool is tainted dedicated=gco:NoSchedule, and only the four
+# GCO controller workloads carry the matching nodeSelector (workload-type:
+# gco-system) + toleration, so nothing else schedules here.
+#
+# The >= 4096 MiB floor is expressed via the EKS Auto Mode label
+# eks.amazonaws.com/instance-memory (value in mebibytes) with operator Gt and
+# value "4095" — Karpenter's Gt is strictly greater-than, so > 4095 == >= 4096.
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: gco-system-pool
+spec:
+  template:
+    metadata:
+      labels:
+        workload-type: gco-system
+        project: gco
+    spec:
+      nodeClassRef:
+        group: eks.amazonaws.com
+        kind: NodeClass
+        name: default
+      requirements:
+        - key: "eks.amazonaws.com/instance-category"
+          operator: In
+          values: ["c", "m", "r"]
+        - key: "kubernetes.io/arch"
+          operator: In
+          values: ["amd64", "arm64"]
+        - key: "karpenter.sh/capacity-type"
+          operator: In
+          values: ["spot", "on-demand"]
+        # Guarantee a minimum ~4 GiB memory floor (value is in MiB; Gt is
+        # strictly greater-than, so > 4095 == >= 4096).
+        - key: "eks.amazonaws.com/instance-memory"
+          operator: Gt
+          values: ["4095"]
+        # Exclude GPU instances from this pool
+        - key: "eks.amazonaws.com/instance-gpu-count"
+          operator: In
+          values: ["0"]
+      taints:
+        - key: dedicated
+          value: "gco"
+          effect: NoSchedule
+  limits:
+    cpu: "200"
+    memory: 800Gi
+  disruption:
+    consolidationPolicy: WhenEmpty
+    consolidateAfter: 30s
+    budgets:
+      - nodes: "20%"

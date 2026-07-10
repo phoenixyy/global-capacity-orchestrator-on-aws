@@ -21,6 +21,14 @@ spec:
         app: inference-monitor
         project: gco
     spec:
+      # Pin to the dedicated GCO node pool (min ~4 GiB memory floor).
+      nodeSelector:
+        workload-type: gco-system
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: "gco"
+          effect: NoSchedule
       serviceAccountName: gco-inference-monitor-sa
       securityContext:
         runAsNonRoot: true

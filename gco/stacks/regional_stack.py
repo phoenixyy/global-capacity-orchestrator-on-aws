@@ -1000,14 +1000,17 @@ class GCORegionalStack(Stack):
 
     # ── Shared toleration config for EKS add-ons ──────────────────────────
     # All GCO nodepools apply taints (nvidia.com/gpu, aws.amazon.com/neuron,
-    # vpc.amazonaws.com/efa) that prevent DaemonSet pods from scheduling.
-    # Every add-on that runs a DaemonSet (or may schedule on tainted nodes)
-    # must tolerate these taints so that storage drivers, metrics agents, and
-    # other infrastructure components work on every node type.
+    # vpc.amazonaws.com/efa, dedicated=gco) that prevent DaemonSet pods from
+    # scheduling. Every add-on that runs a DaemonSet (or may schedule on
+    # tainted nodes) must tolerate these taints so that storage drivers,
+    # metrics agents, and other infrastructure components work on every node
+    # type — including the dedicated gco-system pool (47-nodepool-gco-system.yaml),
+    # whose node must still report CloudWatch metrics/logs.
     _ADDON_NODE_TOLERATIONS = [
         {"key": "nvidia.com/gpu", "operator": "Exists", "effect": "NoSchedule"},
         {"key": "aws.amazon.com/neuron", "operator": "Exists", "effect": "NoSchedule"},
         {"key": "vpc.amazonaws.com/efa", "operator": "Exists", "effect": "NoSchedule"},
+        {"key": "dedicated", "operator": "Exists", "effect": "NoSchedule"},
     ]
 
     def _create_pod_identity_agent_addon(self) -> None:

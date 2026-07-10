@@ -29,6 +29,14 @@ spec:
       annotations:
         gco.aws/deployment-timestamp: "{{DEPLOYMENT_TIMESTAMP}}"
     spec:
+      # Pin to the dedicated GCO node pool (min ~4 GiB memory floor).
+      nodeSelector:
+        workload-type: gco-system
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: "gco"
+          effect: NoSchedule
       serviceAccountName: gco-manifest-processor-sa
       terminationGracePeriodSeconds: 60
       securityContext:

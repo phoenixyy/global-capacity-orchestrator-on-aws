@@ -52,6 +52,14 @@ spec:
           app: queue-processor
           project: gco
       spec:
+        # Pin to the dedicated GCO node pool (min ~4 GiB memory floor).
+        nodeSelector:
+          workload-type: gco-system
+        tolerations:
+          - key: dedicated
+            operator: Equal
+            value: "gco"
+            effect: NoSchedule
         # Uses the manifest-processor SA (IRSA for SQS + K8s manifest access)
         serviceAccountName: gco-manifest-processor-sa
         securityContext:
