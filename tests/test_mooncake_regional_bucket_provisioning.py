@@ -25,6 +25,7 @@ same configuration out of each example's budget.
 
 from __future__ import annotations
 
+import re
 from functools import cache
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -220,11 +221,15 @@ class TestRegionalSharedBucketAlwaysProvisioned:
                 f"expected exactly one general-purpose regional bucket, found "
                 f"{len(bucket_names)}: {list(bucket_names)}"
             )
-            assert bucket_names[0] == (
-                f"{REGIONAL_SHARED_BUCKET_NAME_PREFIX}-{_ACCOUNT}-{region}"
-            ), (
+            # Name is ``<prefix>-<account>-<region>-<suffix>`` where <suffix>
+            # is the stable 6-char a-z0-9 hash from ConfigLoader.bucket_name.
+            expected_name_re = re.compile(
+                rf"^{re.escape(REGIONAL_SHARED_BUCKET_NAME_PREFIX)}-{_ACCOUNT}-"
+                rf"{re.escape(region)}-[a-z0-9]{{6}}$"
+            )
+            assert expected_name_re.match(bucket_names[0]), (
                 f"Region={region!r}: the regional bucket name must embed the "
-                f"account and region. Got {bucket_names[0]!r}"
+                f"account and region plus a 6-char suffix. Got {bucket_names[0]!r}"
             )
 
             expected_params = {

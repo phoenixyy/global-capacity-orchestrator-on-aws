@@ -48,6 +48,7 @@ from constructs import Construct
 
 from gco.config.config_loader import ConfigLoader
 from gco.stacks.constants import (
+    ANALYTICS_STUDIO_BUCKET_NAME_PREFIX,
     CLUSTER_SHARED_SSM_PARAMETER_PREFIX,
     COGNITO_DOMAIN_PREFIX_DEFAULT,
     EMR_SERVERLESS_RELEASE_LABEL,
@@ -288,16 +289,21 @@ class GCOAnalyticsStack(Stack):
     def _create_studio_only_bucket(self) -> None:
         """Create ``Studio_Only_Bucket`` for notebook-private scratch + outputs.
 
-        Named ``gco-analytics-studio-<account>-<region>`` so the cdk-nag
-        deny-list assertion (``arn:aws:s3:::gco-analytics-studio-*``) stays
-        stable. KMS-encrypted with ``self.kms_key``; every access path goes
-        through the ``SageMaker_Execution_Role`` grant — no other principal
-        is granted access.
+        Named ``gco-analytics-studio-<account>-<region>-<suffix>`` so the
+        cdk-nag deny-list assertion (``arn:aws:s3:::gco-analytics-studio-*``)
+        stays stable. KMS-encrypted with ``self.kms_key``; every access path
+        goes through the ``SageMaker_Execution_Role`` grant — no other
+        principal is granted access.
         """
         self.studio_only_bucket = s3.Bucket(
             self,
             "StudioOnlyBucket",
-            bucket_name=f"gco-analytics-studio-{self.account}-{self.region}",
+            bucket_name=self.config.bucket_name(
+                ANALYTICS_STUDIO_BUCKET_NAME_PREFIX,
+                self.account,
+                self.region,
+                self,
+            ),
             encryption=s3.BucketEncryption.KMS,
             encryption_key=self.kms_key,
             bucket_key_enabled=True,
@@ -890,7 +896,7 @@ class GCOAnalyticsStack(Stack):
                         "uses an <arn>/* object-key wildcard on the literal "
                         "ARN resolved from SSM. The wildcard covers object "
                         "keys within the single always-on "
-                        "gco-cluster-shared-<account>-<region> bucket."
+                        "gco-cluster-shared-<account>-<region>-<suffix> bucket."
                     ),
                     "appliesTo": [
                         "Resource::<ReadClusterSharedBucketArn4B0BD291.Parameter.Value>/*",

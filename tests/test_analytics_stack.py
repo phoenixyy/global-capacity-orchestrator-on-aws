@@ -66,6 +66,9 @@ class _AnalyticsMockConfig:
         self._hyperpod_enabled = hyperpod_enabled
         self._canvas_enabled = canvas_enabled
 
+    # Reuse the real deterministic-suffix implementation.
+    bucket_name = ConfigLoader.bucket_name
+
     def get_project_name(self) -> str:
         return "gco-test"
 

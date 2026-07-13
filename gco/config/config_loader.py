@@ -24,15 +24,21 @@ Usage:
 
 from __future__ import annotations
 
+import hashlib
 import logging
 from typing import Any, cast
 
 import boto3
-from aws_cdk import App
+from aws_cdk import App, Names
+from constructs import IConstruct
 
 from gco.models import ClusterConfig, ResourceThresholds
 
 logger = logging.getLogger(__name__)
+
+# Alphabet for the deterministic 6-char bucket-name suffix (S3 names are
+# lowercase-only, so this is restricted to a-z0-9).
+_B36 = "abcdefghijklmnopqrstuvwxyz0123456789"
 
 
 class ConfigValidationError(Exception):
@@ -472,6 +478,30 @@ class ConfigLoader:
     def get_project_name(self) -> str:
         """Get project name from configuration"""
         return self.app.node.try_get_context("project_name") or "gco"
+
+    def bucket_name(self, prefix: str, account: str, region: str, scope: IConstruct) -> str:
+        """``<prefix>-<account>-<region>-<suffix>``, suffix = stable 6-char a-z0-9 hash.
+
+        The suffix is derived from the deployment's identity, not from
+        ``account``/``region`` — those two are already in the name body, so
+        hashing them again would give two separate deployments in the SAME
+        account+region an identical name (and thus a collision). Instead it
+        folds together ``project_name`` and ``Names.unique_resource_name(scope)``
+        — CDK's path-based, synth-stable hash of the construct's location in the
+        tree. Because CloudFormation forbids duplicate stack names within a
+        region, two separate deployments have different stack names → different
+        construct paths → different suffix, while a given deployment stays
+        byte-identical across synths (no bucket orphaning).
+
+        The path is always resolved at synth time (it never contains an
+        unresolved ``account``/``region`` token), so no token guard is needed.
+        The ``account``/``region`` in the returned name are left as-is; a token
+        there resolves to the CloudFormation pseudo-parameters at deploy time.
+        """
+        identity = f"{self.get_project_name()}:{Names.unique_resource_name(scope)}"
+        digest = hashlib.sha256(identity.encode()).digest()
+        suffix = "".join(_B36[b % 36] for b in digest[:6])
+        return f"{prefix}-{account}-{region}-{suffix}"
 
     def get_deployment_regions(self) -> dict[str, Any]:
         """Get deployment regions configuration.

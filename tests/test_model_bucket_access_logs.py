@@ -19,6 +19,7 @@ from typing import Any
 import aws_cdk as cdk
 from aws_cdk import assertions
 
+from gco.config.config_loader import ConfigLoader
 from gco.stacks.global_stack import GCOGlobalStack
 
 
@@ -29,6 +30,9 @@ class MockConfigLoader:
 
     def __init__(self, app=None):
         pass
+
+    # Reuse the real deterministic-suffix implementation.
+    bucket_name = ConfigLoader.bucket_name
 
     def get_project_name(self):
         return "gco-test"

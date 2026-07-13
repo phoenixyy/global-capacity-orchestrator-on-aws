@@ -1873,7 +1873,7 @@ class GCORegionalStack(Stack):
                         "object-key wildcard on the literal cluster-shared "
                         "bucket ARN resolved from SSM. The wildcard covers "
                         "object keys within a single bucket (the always-on "
-                        "gco-cluster-shared-<account>-<region> bucket) — "
+                        "gco-cluster-shared-<account>-<region>-<suffix> bucket) — "
                         "this is the standard shape for a bucket-scoped "
                         "RW grant and is what the allow-list assertion "
                         "is written against."
@@ -1907,7 +1907,7 @@ class GCORegionalStack(Stack):
         2. ``regional_shared_access_logs_bucket`` — the dedicated S3 access-logs
            destination for the primary bucket.
         3. ``regional_shared_bucket`` — the primary bucket named
-           ``gco-regional-shared-<account>-<region>`` (the prefix
+           ``gco-regional-shared-<account>-<region>-<suffix>`` (the prefix
            ``REGIONAL_SHARED_BUCKET_NAME_PREFIX`` is the stable ARN prefix used
            by IAM policies and nag assertions). KMS-encrypted with
            ``regional_shared_kms_key``, block-public-access on, SSL enforced,
@@ -1996,8 +1996,11 @@ class GCORegionalStack(Stack):
         self.regional_shared_bucket = s3.Bucket(
             self,
             "RegionalSharedBucket",
-            bucket_name=(
-                f"{REGIONAL_SHARED_BUCKET_NAME_PREFIX}-{self.account}-{self.deployment_region}"
+            bucket_name=self.config.bucket_name(
+                REGIONAL_SHARED_BUCKET_NAME_PREFIX,
+                self.account,
+                self.deployment_region,
+                self,
             ),
             encryption=s3.BucketEncryption.KMS,
             encryption_key=self.regional_shared_kms_key,
@@ -2201,7 +2204,7 @@ class GCORegionalStack(Stack):
                     "reason": (
                         "The regional bucket RW grant uses an <arn>/* "
                         "object-key wildcard on the literal "
-                        "gco-regional-shared-<account>-<region> bucket ARN "
+                        "gco-regional-shared-<account>-<region>-<suffix> bucket ARN "
                         "created in this stack. The wildcard covers object "
                         "keys within a single bucket — this is the standard "
                         "shape for a bucket-scoped RW grant and is what the "

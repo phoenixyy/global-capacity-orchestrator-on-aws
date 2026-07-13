@@ -1193,7 +1193,7 @@ class GCOGlobalStack(Stack):
            from ``model_bucket_access_logs`` so cluster-shared-bucket access logs
            are not commingled with model-bucket logs.
         2. ``cluster_shared_bucket`` — the primary bucket named
-           ``gco-cluster-shared-<account>-<global-region>`` (the prefix
+           ``gco-cluster-shared-<account>-<global-region>-<suffix>`` (the prefix
            ``CLUSTER_SHARED_BUCKET_NAME_PREFIX`` is the stable ARN prefix used by
            IAM policies and nag assertions). KMS-encrypted with
            ``cluster_shared_kms_key``, block-public-access on, SSL enforced,
@@ -1246,7 +1246,12 @@ class GCOGlobalStack(Stack):
         self.cluster_shared_bucket = s3.Bucket(
             self,
             "ClusterSharedBucket",
-            bucket_name=f"{CLUSTER_SHARED_BUCKET_NAME_PREFIX}-{self.account}-{self.region}",
+            bucket_name=self.config.bucket_name(
+                CLUSTER_SHARED_BUCKET_NAME_PREFIX,
+                self.account,
+                self.region,
+                self,
+            ),
             encryption=s3.BucketEncryption.KMS,
             encryption_key=self.cluster_shared_kms_key,
             bucket_key_enabled=True,

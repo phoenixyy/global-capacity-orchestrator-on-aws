@@ -26,6 +26,7 @@ synthesized template is cached so every assertion reuses one synth.
 
 from __future__ import annotations
 
+import re
 from functools import cache
 from typing import Any
 from unittest.mock import MagicMock, patch
@@ -99,8 +100,15 @@ def _regional_template_json() -> dict[str, Any]:
         return assertions.Template.from_stack(stack).to_json()
 
 
-def _expected_bucket_name() -> str:
-    return f"{REGIONAL_SHARED_BUCKET_NAME_PREFIX}-{_ACCOUNT}-{_REGION}"
+# ``<prefix>-<account>-<region>-<suffix>`` where ``<suffix>`` is the stable
+# 6-char a-z0-9 hash appended by ``ConfigLoader.bucket_name``.
+_BUCKET_NAME_RE = re.compile(
+    rf"^{re.escape(REGIONAL_SHARED_BUCKET_NAME_PREFIX)}-{_ACCOUNT}-{_REGION}-[a-z0-9]{{6}}$"
+)
+
+
+def _is_expected_bucket_name(name: Any) -> bool:
+    return isinstance(name, str) and bool(_BUCKET_NAME_RE.match(name))
 
 
 def _regional_bucket_logical_id(template: dict[str, Any]) -> str:
@@ -110,10 +118,10 @@ def _regional_bucket_logical_id(template: dict[str, Any]) -> str:
         logical_id
         for logical_id, res in resources.items()
         if res.get("Type") == "AWS::S3::Bucket"
-        and res.get("Properties", {}).get("BucketName") == _expected_bucket_name()
+        and _is_expected_bucket_name(res.get("Properties", {}).get("BucketName"))
     ]
     assert len(matches) == 1, (
-        f"expected exactly one bucket named {_expected_bucket_name()!r}, "
+        f"expected exactly one bucket matching {_BUCKET_NAME_RE.pattern!r}, "
         f"found logical IDs: {matches}"
     )
     return matches[0]
@@ -205,8 +213,9 @@ class TestRegionalSharedBucketSynthesis:
             and res["Properties"]["BucketName"].startswith(f"{REGIONAL_SHARED_BUCKET_NAME_PREFIX}-")
         ]
 
-        assert named_regional == [_expected_bucket_name()], (
-            f"expected exactly one bucket named {_expected_bucket_name()!r}, found {named_regional}"
+        assert len(named_regional) == 1 and _is_expected_bucket_name(named_regional[0]), (
+            f"expected exactly one bucket matching {_BUCKET_NAME_RE.pattern!r}, "
+            f"found {named_regional}"
         )
 
     def test_regional_bucket_uses_kms_encryption(self) -> None:

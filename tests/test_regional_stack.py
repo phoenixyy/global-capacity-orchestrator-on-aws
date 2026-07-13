@@ -17,12 +17,18 @@ import aws_cdk as cdk
 import pytest
 from aws_cdk import assertions
 
+from gco.config.config_loader import ConfigLoader
+
 
 class MockConfigLoader:
     """Mock ConfigLoader for testing regional stack."""
 
     def __init__(self, app=None, fsx_enabled=False):
         self._fsx_enabled = fsx_enabled
+
+    # Reuse the real deterministic-suffix implementation so bucket names
+    # synthesized in tests match production exactly.
+    bucket_name = ConfigLoader.bucket_name
 
     def get_project_name(self):
         return "gco-test"

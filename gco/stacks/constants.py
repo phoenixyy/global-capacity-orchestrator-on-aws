@@ -164,10 +164,13 @@ and callers may override it per-request.
 CLUSTER_SHARED_BUCKET_NAME_PREFIX = "gco-cluster-shared"
 """Name prefix for the always-on ``Cluster_Shared_Bucket`` in ``GCOGlobalStack``.
 
-The full bucket name is ``gco-cluster-shared-<account>-<global-region>``.
-The prefix is what IAM policies and cdk-nag allow-list assertions
-scope against, so it must stay stable across refactors even when the region
-or account suffix changes.
+The full bucket name is
+``gco-cluster-shared-<account>-<global-region>-<suffix>``, where ``<suffix>``
+is a stable 6-char ``a-z0-9`` hash of the project name and the stack's
+construct path (see ``ConfigLoader.bucket_name``) — distinct for two
+deployments in the same account+region, stable across synths. The prefix is
+what IAM policies and cdk-nag allow-list assertions scope against, so it must
+stay stable across refactors even when the region or account suffix changes.
 """
 
 CLUSTER_SHARED_SSM_PARAMETER_PREFIX = "/gco/cluster-shared-bucket"
@@ -184,8 +187,12 @@ ever moves.
 REGIONAL_SHARED_BUCKET_NAME_PREFIX = "gco-regional-shared"
 """Name prefix for the always-on general-purpose regional bucket.
 
-The full bucket name is ``gco-regional-shared-<account>-<region>``. Each
-``GCORegionalStack`` provisions exactly one such bucket per region,
+The full bucket name is
+``gco-regional-shared-<account>-<region>-<suffix>``, where ``<suffix>`` is a
+stable 6-char ``a-z0-9`` hash of the project name and the stack's construct
+path (see ``ConfigLoader.bucket_name``) — distinct for two deployments in the
+same account+region, stable across synths. Each ``GCORegionalStack``
+provisions exactly one such bucket per region,
 unconditionally — there is no ``cdk.json`` toggle and no feature flag
 gating its existence. It is general purpose (usable by any in-region
 workload) and is in addition to the always-on central buckets owned by
@@ -205,6 +212,20 @@ workloads (and the regional upload surface) read them back to resolve the
 always-on regional bucket without hardcoding account/region into the name.
 Treat the full paths as the contract — this prefix is the single place to
 change if the namespace ever moves.
+"""
+
+ANALYTICS_STUDIO_BUCKET_NAME_PREFIX = "gco-analytics-studio"
+"""Name prefix for the ``Studio_Only_Bucket`` in ``GCOAnalyticsStack``.
+
+The full bucket name is
+``gco-analytics-studio-<account>-<region>-<suffix>``, where ``<suffix>`` is a
+stable 6-char ``a-z0-9`` hash of the project name and the stack's construct
+path (see ``ConfigLoader.bucket_name``) — distinct for two deployments in the
+same account+region, stable across synths. The bucket is notebook-private
+scratch/output storage reachable only through the ``SageMaker_Execution_Role``
+grant. The
+prefix is what cdk-nag deny-list assertions scope against, so it must stay
+stable across refactors even when the region or account suffix changes.
 """
 
 MOONCAKE_COLD_TIER_KEY_PREFIX = "mooncake-kv"

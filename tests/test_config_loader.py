@@ -1154,3 +1154,61 @@ class TestAnalyticsConstants:
             "CLUSTER_SHARED_SSM_PARAMETER_PREFIX must be an absolute SSM path "
             "(starts with '/') so it composes into valid parameter ARNs"
         )
+
+
+class TestBucketName:
+    """``ConfigLoader.bucket_name`` deterministic, path-derived suffix contract.
+
+    The suffix must (a) be byte-identical across synths for a given
+    deployment, and (b) differ for two deployments that share an
+    account+region but have different construct paths / project names —
+    the collision case the account/region/role hash could not distinguish.
+    """
+
+    def _config(self, valid_context, project_name="gco"):
+        ctx = {**valid_context, "project_name": project_name}
+        return ConfigLoader(MockApp(ctx))
+
+    def _stack(self, stack_id="Stack"):
+        import aws_cdk as cdk
+
+        return cdk.Stack(cdk.App(), stack_id)
+
+    def test_shape_and_suffix_alphabet(self, valid_context):
+        """Name is ``<prefix>-<account>-<region>-<suffix>`` with a 6-char a-z0-9 suffix."""
+        import re
+
+        name = self._config(valid_context).bucket_name(
+            "gco-x", "123456789012", "us-east-1", self._stack()
+        )
+        assert re.fullmatch(r"gco-x-123456789012-us-east-1-[a-z0-9]{6}", name), name
+
+    def test_stable_across_synths(self, valid_context):
+        """A given deployment (same project + same construct path) is byte-identical."""
+        # Two independently constructed stacks that share the SAME id produce the
+        # SAME construct path, mirroring re-running ``cdk synth`` on one deployment.
+        cfg = self._config(valid_context)
+        a = cfg.bucket_name("gco-x", "123456789012", "us-east-1", self._stack("Prod"))
+        b = cfg.bucket_name("gco-x", "123456789012", "us-east-1", self._stack("Prod"))
+        assert a == b
+
+    def test_distinct_across_stack_names_same_account_region(self, valid_context):
+        """Two deployments in the SAME account+region differ by construct path."""
+        cfg = self._config(valid_context)
+        a = cfg.bucket_name("gco-x", "123456789012", "us-east-1", self._stack("DeploymentA"))
+        b = cfg.bucket_name("gco-x", "123456789012", "us-east-1", self._stack("DeploymentB"))
+        assert a != b, "same account+region deployments must get distinct suffixes"
+
+    def test_distinct_across_project_names_same_path(self, valid_context):
+        """Different project_name yields a different suffix for the same construct path."""
+        import aws_cdk as cdk
+
+        # Reuse one stack so the construct path is identical; only project_name varies.
+        stack = cdk.Stack(cdk.App(), "Stack")
+        a = self._config(valid_context, "proj-a").bucket_name(
+            "gco-x", "123456789012", "us-east-1", stack
+        )
+        b = self._config(valid_context, "proj-b").bucket_name(
+            "gco-x", "123456789012", "us-east-1", stack
+        )
+        assert a != b

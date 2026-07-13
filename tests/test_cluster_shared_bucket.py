@@ -43,6 +43,9 @@ class MockConfigLoader:
     def __init__(self, app: cdk.App | None = None) -> None:
         pass
 
+    # Reuse the real deterministic-suffix implementation.
+    bucket_name = ConfigLoader.bucket_name
+
     def get_project_name(self) -> str:
         return "gco-test"
 
