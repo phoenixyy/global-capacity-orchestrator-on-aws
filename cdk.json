@@ -19,15 +19,15 @@
     "_comment_project": "Project identity and deployment topology",
 
     "_comment_project_name": "Used as the resource-name prefix for every stack (e.g., '<project>-<region>') and as the SSM parameter path root for cross-region ALB hostname registration.",
-    "project_name": "gco",
+    "project_name": "archer-claude-seoul",
 
     "_comment_deployment_regions": "Where each stack class deploys. 'global' hosts Global Accelerator, ECR, S3, and the cross-region SSM hostname registry. 'api_gateway' and 'monitoring' often co-locate with 'global' but can be split. 'regional' is the list of EKS clusters; one regional stack per entry.",
     "deployment_regions": {
-      "global": "us-east-2",
-      "api_gateway": "us-east-2",
-      "monitoring": "us-east-2",
+      "global": "ap-northeast-2",
+      "api_gateway": "ap-northeast-2",
+      "monitoring": "ap-northeast-2",
       "regional": [
-        "us-east-1"
+        "ap-northeast-2"
       ]
     },
 
@@ -35,7 +35,8 @@
     "tags": {
       "Project": "GCO",
       "Environment": "production",
-      "Owner": "platform-team"
+      "Owner": "platform-team",
+      "AgentOwner": "Archer-Claude-Spot"
     },
 
     "_comment_eks": "EKS cluster version and access posture. GCO runs EKS Auto Mode (https://docs.aws.amazon.com/eks/latest/userguide/automode.html), so node provisioning is managed by AWS — GPU/inference/EFA/Neuron compute is steered via the Karpenter NodePool manifests in lambda/kubectl-applier-simple/manifests/ (40-* through 44-*).",
@@ -45,7 +46,7 @@
 
     "_comment_eks_cluster": "endpoint_access controls who can reach the EKS API server. PRIVATE = inside the VPC only (production posture). Set to PUBLIC_AND_PRIVATE for kubectl access from the internet during dev. See docs/CUSTOMIZATION.md (EKS Endpoint Access).",
     "eks_cluster": {
-      "endpoint_access": "PRIVATE"
+      "endpoint_access": "PUBLIC_AND_PRIVATE"
     },
 
     "_comment_networking": "Networking, security, and ingress",
